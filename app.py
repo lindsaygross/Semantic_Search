@@ -1,5 +1,5 @@
 """
-Semantic Search over Lindsay's Substack Articles
+Semantic Search over Substack Articles
 Uses sentence-transformers and ChromaDB for vector search
 """
 
