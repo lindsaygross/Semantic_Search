@@ -1,16 +1,14 @@
 """
 Semantic Search over Substack Articles
-Uses sentence-transformers and ChromaDB for vector search
+Uses sentence-transformers for semantic search
 """
 
 import os
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
-os.environ["ANONYMIZED_TELEMETRY"] = "False"
 
 import streamlit as st
 import pandas as pd
 from sentence_transformers import SentenceTransformer
-import chromadb
 from typing import List, Dict
 
 
