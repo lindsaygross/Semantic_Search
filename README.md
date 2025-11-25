@@ -1,3 +1,14 @@
+---
+title: Substack Semantic Search
+emoji: 🔍
+colorFrom: blue
+colorTo: purple
+sdk: streamlit
+sdk_version: "1.31.0"
+app_file: app.py
+pinned: false
+---
+
 # 🔍 Semantic Search over Lindsay's Substack
 
 A semantic search application that lets you explore my Substack articles using natural language queries. Instead of keyword matching, this app uses AI embeddings to find passages that are semantically similar to your question.
