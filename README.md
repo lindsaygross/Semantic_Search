@@ -13,6 +13,8 @@ pinned: false
 
 A semantic search application that lets you explore my Substack articles using natural language queries. Instead of keyword matching, this app uses AI embeddings to find passages that are semantically similar to your question.
 
+**🚀 [Try the Live Demo](https://huggingface.co/spaces/Lindsaygross/substack-semantic-search)**
+
 ## What This Does
 
 This app provides intelligent search over my Substack writing:
