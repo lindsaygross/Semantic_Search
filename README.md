@@ -14,7 +14,7 @@ This app provides intelligent search over my Substack writing:
 
 1. **Chunking**: Each article is split into ~800 character passages
 2. **Embedding**: Passages are converted to vector representations using SentenceTransformers
-3. **Vector Search**: ChromaDB stores embeddings and finds the most similar passages to your query
+3. **Vector Search**: Cosine similarity finds the most similar passages to your query
 4. **Results**: See matching text with title, date, and link to the full article
 
 ## Required Data File
@@ -137,10 +137,9 @@ Hugging Face Spaces provides free hosting for Streamlit apps.
 ## Tech Stack
 
 - **Streamlit**: Web UI framework
-- **ChromaDB**: Vector database for similarity search
 - **Sentence Transformers**: Embedding model (`all-MiniLM-L6-v2`)
+- **scikit-learn**: Cosine similarity computation
 - **Pandas**: CSV data loading
-- **PyTorch**: Backend for the embedding model
 
 ## Customization
 

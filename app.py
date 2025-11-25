@@ -3,12 +3,15 @@ Semantic Search over Substack Articles
 Uses sentence-transformers and ChromaDB for vector search
 """
 
+import os
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+os.environ["ANONYMIZED_TELEMETRY"] = "False"
+
 import streamlit as st
 import pandas as pd
 from sentence_transformers import SentenceTransformer
 import chromadb
 from typing import List, Dict
-import os
 
 
 # ============================================================================
@@ -168,7 +171,7 @@ def load_model() -> SentenceTransformer:
 
 
 @st.cache_resource
-def build_vector_store(_model: SentenceTransformer) -> chromadb.Collection:
+def build_vector_store(_model: SentenceTransformer):
     """
     Build ChromaDB vector store with embedded documents.
 
@@ -176,7 +179,7 @@ def build_vector_store(_model: SentenceTransformer) -> chromadb.Collection:
         _model: SentenceTransformer model (underscore prefix to avoid hashing)
 
     Returns:
-        ChromaDB collection
+        Dictionary with embeddings and metadata for manual search
     """
     # Load documents
     docs = build_documents()
@@ -184,16 +187,7 @@ def build_vector_store(_model: SentenceTransformer) -> chromadb.Collection:
     if not docs:
         raise ValueError("No documents found. Please check your CSV file.")
 
-    # Create ephemeral ChromaDB client (in-memory)
-    client = chromadb.Client()
-
-    # Create collection
-    collection = client.create_collection(
-        name="substack_semantic_search",
-        metadata={"description": "Lindsay's Substack articles"}
-    )
-
-    # Extract data for ChromaDB
+    # Extract data
     ids = [doc["id"] for doc in docs]
     documents = [doc["chunk"] for doc in docs]
     metadatas = [
@@ -209,42 +203,51 @@ def build_vector_store(_model: SentenceTransformer) -> chromadb.Collection:
     with st.spinner("Generating embeddings... (this happens once)"):
         embeddings = _model.encode(documents, show_progress_bar=False)
 
-    # Add to collection
-    collection.add(
-        ids=ids,
-        documents=documents,
-        metadatas=metadatas,
-        embeddings=embeddings.tolist()
-    )
-
-    return collection
+    # Return everything as a dictionary (no ChromaDB issues)
+    return {
+        "ids": ids,
+        "documents": documents,
+        "metadatas": metadatas,
+        "embeddings": embeddings
+    }
 
 
 # ============================================================================
 # Search Function
 # ============================================================================
 
-def search(query: str, collection: chromadb.Collection, model: SentenceTransformer, top_k: int = 5):
+def search(query: str, vector_store: dict, model: SentenceTransformer, top_k: int = 5):
     """
     Search for similar chunks using semantic similarity.
 
     Args:
         query: User's search query
-        collection: ChromaDB collection
+        vector_store: Dictionary with embeddings and metadata
         model: SentenceTransformer model
         top_k: Number of results to return
 
     Returns:
-        Query results from ChromaDB
+        Dictionary with search results
     """
-    # Embed the query
-    query_embedding = model.encode([query])[0]
+    import numpy as np
+    from sklearn.metrics.pairwise import cosine_similarity
 
-    # Search
-    results = collection.query(
-        query_embeddings=[query_embedding.tolist()],
-        n_results=top_k
-    )
+    # Embed the query
+    query_embedding = model.encode([query])
+
+    # Compute cosine similarity
+    similarities = cosine_similarity(query_embedding, vector_store["embeddings"])[0]
+
+    # Get top k indices
+    top_indices = np.argsort(similarities)[::-1][:top_k]
+
+    # Format results to match ChromaDB output structure
+    results = {
+        "ids": [[vector_store["ids"][i] for i in top_indices]],
+        "documents": [[vector_store["documents"][i] for i in top_indices]],
+        "metadatas": [[vector_store["metadatas"][i] for i in top_indices]],
+        "distances": [[1 - similarities[i] for i in top_indices]]
+    }
 
     return results
 
@@ -274,11 +277,11 @@ def main():
     try:
         # Load model and vector store
         model = load_model()
-        collection = build_vector_store(model)
+        vector_store = build_vector_store(model)
 
         # Get total number of chunks
-        total_chunks = collection.count()
-        total_docs = len(set([meta["title"] for meta in collection.get()["metadatas"]]))
+        total_chunks = len(vector_store["ids"])
+        total_docs = len(set([meta["title"] for meta in vector_store["metadatas"]]))
 
         st.caption(f"📚 Indexed {total_chunks} passages from {total_docs} articles")
 
@@ -320,7 +323,7 @@ def main():
     # Perform search when query is entered
     if query and query.strip():
         with st.spinner("🔎 Searching..."):
-            results = search(query, collection, model, top_k)
+            results = search(query, vector_store, model, top_k)
 
         # Display results
         st.markdown("### Results")
@@ -348,9 +351,9 @@ def main():
 
         1. **Chunking**: Each Substack article is split into smaller passages (~800 characters)
         2. **Embedding**: Passages are converted to vector representations using a SentenceTransformer model (`all-MiniLM-L6-v2`)
-        3. **Vector Database**: Embeddings are stored in ChromaDB for fast similarity search
+        3. **Vector Storage**: Embeddings are cached in memory for fast similarity search
         4. **Query**: Your search query is embedded using the same model
-        5. **Matching**: ChromaDB finds the most semantically similar passages using cosine similarity
+        5. **Matching**: The system finds the most semantically similar passages using cosine similarity
 
         This means you can search by **meaning** rather than exact keywords—ask questions naturally!
         """)
@@ -359,7 +362,7 @@ def main():
     st.markdown("---")
     st.markdown(
         '<div style="text-align: center; color: gray; font-size: 0.9em;">'
-        'Built with Streamlit, ChromaDB, and Sentence Transformers'
+        'Built with Streamlit and Sentence Transformers'
         '</div>',
         unsafe_allow_html=True
     )
